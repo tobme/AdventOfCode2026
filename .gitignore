@@ -1,0 +1,23 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+x64/
+[Dd]ebug/
+[Rr]elease/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.VC.db
+*.VC.VC.opendb
+*.sln.docstates
+
+# Puzzle credentials and downloaded input
+session.txt
+AdventOfCode2026/**/InputData.txt
+
+# OS / editor noise
+Thumbs.db
+desktop.ini
+*.swp
