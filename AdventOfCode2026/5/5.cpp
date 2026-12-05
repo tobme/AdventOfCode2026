@@ -8,94 +8,277 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <unordered_set>
+#include <queue>
 
-namespace
-{
-	using Range = std::pair<unsigned long long, unsigned long long>;
-
-	struct Puzzle
+namespace {
+	class Buttons
 	{
-		std::vector<Range> ranges;
-		std::vector<unsigned long long> ids;
+	public:
+		virtual ~Buttons() = default;
+		virtual int run(int v) = 0;
 	};
 
-	Puzzle parse(const PuzzleInput& input)
+	class AppendButton : public Buttons
 	{
-		Puzzle puzzle;
-		const auto& lines = input.lines();
-
-		std::size_t index = 0;
-		while (index < lines.size() && !lines[index].empty())
+	public:
+		AppendButton(char _val)
 		{
-			const auto bounds = Util::split(lines[index], "-");
-			puzzle.ranges.emplace_back(std::stoull(bounds.at(0)), std::stoull(bounds.at(1)));
-			++index;
+			val = _val;
 		}
-
-		for (++index; index < lines.size(); ++index)
+		int run(int v) override
 		{
-			if (!lines[index].empty())
-				puzzle.ids.push_back(std::stoull(lines[index]));
+			if (v == 0)
+				return val - '0';
+
+			std::string sV = std::to_string(v);
+			sV = sV + val;
+			return std::stoi(sV);
 		}
+	private:
+		char val;
+	};
 
-		return puzzle;
-	}
-
-	std::vector<Range> mergeRanges(std::vector<Range> ranges)
+	class MultButton : public Buttons
 	{
-		std::sort(ranges.begin(), ranges.end());
-
-		std::vector<Range> merged;
-
-		for (const auto& range : ranges)
+	public:
+		MultButton(int _val)
 		{
-			if (merged.empty() || range.first > merged.back().second)
+			val = _val;
+		}
+		int run(int v) override
+		{
+			return v * val;
+		}
+	private:
+		int val;
+	};
+
+	class DivButton : public Buttons
+	{
+	public:
+		DivButton(int _val)
+		{
+			val = _val;
+		}
+		int run(int v) override
+		{
+			return std::tolower(v / val);
+		}
+	private:
+		int val;
+	};
+
+	class ReplaceButton : public Buttons
+	{
+	public:
+		ReplaceButton(int _replaceFrom, int _replaceWith)
+		{
+			replaceFrom = _replaceFrom;
+			replaceWith = _replaceWith;
+		}
+		int run(int v) override
+		{
+			std::string sv = std::to_string(v);
+
+			for (int i = 0; i < sv.size(); i++)
 			{
-				merged.push_back(range);
+				if (sv.at(i) - '0' == replaceFrom)
+				{
+					sv[i] = replaceWith + '0';
+				}
 			}
-			else
-			{
-				merged.back().second = std::max(merged.back().second, range.second);
-			}
+
+			return std::stoi(sv);
 		}
+	private:
+		int replaceFrom;
+		int replaceWith;
+	};
 
-		return merged;
-	}
-
-	bool contains(const std::vector<Range>& ranges, unsigned long long id)
+	class OctalButton : public Buttons
 	{
-		return std::any_of(ranges.begin(), ranges.end(), [id](const Range& range)
+	public:
+		OctalButton() {}
+		int run(int v) override
+		{
+			std::string octal;
+
+			do
 			{
-				return id >= range.first && id <= range.second;
-			});
+				octal.insert(octal.begin(), static_cast<char>('0' + v % 8));
+				v /= 8;
+			} while (v > 0);
+
+			return std::stoi(octal);
+		}
+	};
+
+	class RRemoveButton : public Buttons
+	{
+	public:
+		int run(int v) override
+		{
+			std::string sv = std::to_string(v);
+
+			sv.pop_back();
+
+			if (sv.empty())
+				return 0;
+
+			return std::stoi(sv);
+		}
+	};
+}
+
+void pushButtons(std::unordered_set<std::string>& memory, std::unordered_set<int>& res, std::vector<Buttons*>& buttons, int step, int val)
+{
+	if (step > 2)
+		return;
+
+	step++;
+
+	for (auto& b : buttons)
+	{
+		int newVal = b->run(val);
+
+		std::string mem = std::to_string(newVal) + "_" + std::to_string(step);
+		if (memory.contains(mem))
+			continue;
+
+		memory.insert(mem);
+		res.insert(newVal);
+
+		pushButtons(memory, res, buttons, step, newVal);
 	}
 }
 
 std::string Day5::runPart1(const PuzzleInput& input)
 {
-	const auto puzzle = parse(input);
-	const auto ranges = mergeRanges(puzzle.ranges);
+	auto instr = input.lines().front();
 
-	unsigned long long result = 0;
+	auto instV = Util::split(instr, " ");
 
-	for (const auto id : puzzle.ids)
+	std::vector<Buttons*> buttons;
+
+	for (auto& i : instV)
 	{
-		if (contains(ranges, id))
-			++result;
+		if (i.find('*') != std::string::npos)
+		{
+			buttons.push_back(new MultButton(i[2] - '0'));
+		}
+		else if (i.find('/') != std::string::npos)
+		{
+			buttons.push_back(new DivButton(i[2] - '0'));
+		}
+		else if (i.find("->") != std::string::npos)
+		{
+			buttons.push_back(new ReplaceButton(i[1] - '0', i[4] - '0'));
+		}
+		else if (i.find("oct") != std::string::npos)
+		{
+			buttons.push_back(new OctalButton());
+		}
+		else if (i.find("bksp") != std::string::npos)
+		{
+			buttons.push_back(new RRemoveButton());
+		}
+		else
+		{
+			buttons.push_back(new AppendButton(i[1]));
+		}
 	}
 
-	return std::to_string(result);
+	std::unordered_set<std::string> memory;
+	std::unordered_set<int> res;
+
+	pushButtons(memory, res, buttons, 0, 0);
+
+	for (auto& b : buttons)
+	{
+		delete(b);
+	}
+
+	int totRes = 0;
+	for (int v : res)
+	{
+		totRes += v;
+	}
+
+	return std::to_string(totRes);
 }
 
 std::string Day5::runPart2(const PuzzleInput& input)
 {
-	const auto puzzle = parse(input);
-	const auto ranges = mergeRanges(puzzle.ranges);
+	auto instr = input.lines().front();
 
-	unsigned long long result = 0;
+	auto instV = Util::split(instr, " ");
 
-	for (const auto& [start, end] : ranges)
-		result += end - start + 1;
+	std::vector<Buttons*> buttons;
 
-	return std::to_string(result);
+	for (auto& i : instV)
+	{
+		if (i.find('*') != std::string::npos)
+		{
+			buttons.push_back(new MultButton(i[2] - '0'));
+		}
+		else if (i.find('/') != std::string::npos)
+		{
+			buttons.push_back(new DivButton(i[2] - '0'));
+		}
+		else if (i.find("->") != std::string::npos)
+		{
+			buttons.push_back(new ReplaceButton(i[1] - '0', i[4] - '0'));
+		}
+		else if (i.find("oct") != std::string::npos)
+		{
+			buttons.push_back(new OctalButton());
+		}
+		else if (i.find("bksp") != std::string::npos)
+		{
+			buttons.push_back(new RRemoveButton());
+		}
+		else
+		{
+			buttons.push_back(new AppendButton(i[1]));
+		}
+	}
+
+	std::unordered_set<int> res;
+
+	std::queue<int> queue;
+	queue.push(0);
+	res.insert(0);
+
+	while (!queue.empty())
+	{
+		int val = queue.front();
+		queue.pop();
+		for (auto& b : buttons)
+		{
+			int newVal = b->run(val);
+
+			if (newVal > 9999)
+				continue;
+
+			if (res.contains(newVal))
+				continue;
+
+			res.insert(newVal);
+			queue.push(newVal);
+		}
+	}
+
+	for (auto& b : buttons)
+	{
+		delete(b);
+	}
+
+	int totRes = 0;
+	for (int v : res)
+	{
+		totRes += v;
+	}
+
+	return std::to_string(totRes);
 }

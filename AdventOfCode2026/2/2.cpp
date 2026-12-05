@@ -6,93 +6,130 @@
 #include <string>
 #include <utility>
 #include <vector>
-
-namespace
-{
-	using Range = std::pair<unsigned long long, unsigned long long>;
-
-	std::vector<Range> parseRanges(const PuzzleInput& input)
-	{
-		std::vector<Range> ranges;
-
-		if (input.lines().empty())
-			return ranges;
-
-		for (const auto& token : Util::split(input.lines().front(), ","))
-		{
-			const auto bounds = Util::split(token, "-");
-			ranges.emplace_back(std::stoull(bounds.at(0)), std::stoull(bounds.at(1)));
-		}
-
-		return ranges;
-	}
-
-	bool isValidPart1(const std::string& number)
-	{
-		if (number.empty() || number.front() == '0')
-			return false;
-
-		if (number.size() % 2 != 0)
-			return true;
-
-		const auto half = number.size() / 2;
-		return number.substr(0, half) != number.substr(half);
-	}
-
-	bool isValidPart2(const std::string& number)
-	{
-		if (number.empty() || number.front() == '0')
-			return false;
-
-		for (std::size_t length = 1; length <= number.size() / 2; ++length)
-		{
-			// A repetition must tile the whole number; otherwise a trailing
-			// partial block would always make the check pass.
-			if (number.size() % length != 0)
-				continue;
-
-			const auto pattern = number.substr(0, length);
-			bool repeats = true;
-
-			for (std::size_t position = length; position < number.size(); position += length)
-			{
-				if (number.compare(position, length, pattern) != 0)
-				{
-					repeats = false;
-					break;
-				}
-			}
-
-			if (repeats)
-				return false;
-		}
-
-		return true;
-	}
-
-	std::string solve(const PuzzleInput& input, bool (*isValid)(const std::string&))
-	{
-		unsigned long long result = 0;
-
-		for (const auto& [start, end] : parseRanges(input))
-		{
-			for (unsigned long long number = start; number <= end; ++number)
-			{
-				if (!isValid(std::to_string(number)))
-					result += number;
-			}
-		}
-
-		return std::to_string(result);
-	}
-}
+#include<unordered_map>
 
 std::string Day2::runPart1(const PuzzleInput& input)
 {
-	return solve(input, isValidPart1);
+	std::unordered_map<char, std::unordered_map<char, int>> mapDist;
+
+	std::string pattern = { "roygbv" };
+
+	for (int i = 0; i < pattern.size(); i++)
+	{
+		int j = i + 1;
+		int step = 1;
+
+		if (j == pattern.size())
+			j = 0;
+
+		while (true)
+		{
+			mapDist[pattern.at(i)][pattern.at(j)] = step;
+			step++;
+
+			if (j == i)
+				break;
+
+			j++;
+
+			if (j == pattern.size())
+				j = 0;
+		}
+	}
+
+	auto instr = input.lines();
+
+	char pos = 'r';
+
+	int score = 0;
+
+	for (char c : instr.front())
+	{
+		score += mapDist[pos][c];
+		pos = c;
+	}
+
+	return std::to_string(score);
+
 }
 
 std::string Day2::runPart2(const PuzzleInput& input)
 {
-	return solve(input, isValidPart2);
+	char pos = 'r';
+
+	std::string pattern = { "roygbv" };
+
+	auto& instr = input.lines();
+
+	std::string instr2 = instr.front();
+	int steps = 0;
+
+	for (auto it = instr2.begin(); it != instr2.end(); ++it)
+	{
+		auto patternPos = pattern.find_first_of(pos);
+
+		if (patternPos != std::string::npos)
+		{
+			for (int i = 0; i < pattern.size(); i++)
+			{
+				auto found = instr2.find_first_of(pattern.at(patternPos), steps);
+
+				if (found != std::string::npos)
+				{
+					auto temp = *it;
+					*it = *(instr2.begin() + found);
+					*(instr2.begin() + found) = temp;
+
+					break;
+				}
+				else
+				{
+					patternPos--;
+					if (patternPos == std::string::npos)
+						patternPos = pattern.size() - 1;
+				}
+			}
+		}
+		steps++;
+		pos = *it;
+	}
+
+
+
+	std::unordered_map<char, std::unordered_map<char, int>> mapDist;
+
+	for (int i = 0; i < pattern.size(); i++)
+	{
+		int j = i + 1;
+		int step = 1;
+
+		if (j == pattern.size())
+			j = 0;
+
+		while (true)
+		{
+			mapDist[pattern.at(i)][pattern.at(j)] = step;
+			step++;
+
+			if (j == i)
+				break;
+
+			j++;
+
+			if (j == pattern.size())
+				j = 0;
+		}
+	}
+
+	pos = 'r';
+
+	int score = 0;
+
+	for (char c : instr2)
+	{
+		score += mapDist[pos][c];
+		pos = c;
+	}
+
+	return std::to_string(score);
 }

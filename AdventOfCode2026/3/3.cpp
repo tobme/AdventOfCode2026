@@ -2,82 +2,128 @@
 
 #include "../PuzzleInput.h"
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <string>
+#include <tuple>
+#include <unordered_set>
+#include <unordered_map>
+#include <vector>
+#include "../Helpers/PairHash.h"
+#include "../Helpers/TupleHash.h"
 
-namespace
+std::unordered_set<int> cirlcesFound;
+
+int circle(const std::unordered_set<std::pair<int, int>, pair_hash>& coords, int x, int y, int size)
 {
-	constexpr int kDigitsPart2 = 12;
+	bool r = coords.find({ x + size, y }) != coords.end();
+	bool d = coords.find({ x + size, y + size }) != coords.end();
+	bool l = coords.find({ x, y + size }) != coords.end();
 
-	// Index of the largest digit in [from, s.size() - reserved).
-	std::size_t findLargestIndex(const std::string& digits, std::size_t from, std::size_t reserved)
+	int val = x + y + (x + size + y) + (x + size + y + size) + (x + y + size);
+
+	auto res = r && d && l && cirlcesFound.find(val) == cirlcesFound.end();
+
+	return res;
+}
+
+using Coord = std::pair<int, int>;
+using Square = std::tuple<Coord, Coord, Coord, Coord>;
+
+std::unordered_set<Square, tuple_hash> rotCirlcesFound;
+
+int rotCircle(const std::unordered_set<std::pair<int, int>, pair_hash>& coords, int x, int y, int xDiff, int yDiff)
+{
+	const Coord a{ x, y };
+	const Coord b{ x + xDiff, y + yDiff };
+	const Coord c{ b.first - yDiff, b.second + xDiff };
+	const Coord d{ a.first - yDiff, a.second + xDiff };
+
+	if (coords.find(b) == coords.end() ||
+		coords.find(c) == coords.end() ||
+		coords.find(d) == coords.end())
 	{
-		std::size_t best = from;
-
-		for (std::size_t i = from; i < digits.size() - reserved; ++i)
-		{
-			if (digits[i] > digits[best])
-				best = i;
-		}
-
-		return best;
+		return 0;
 	}
+
+	std::array<Coord, 4> corners{ a, b, c, d };
+	std::sort(corners.begin(), corners.end());
+
+	const Square square{ corners[0], corners[1], corners[2], corners[3] };
+
+	return rotCirlcesFound.insert(square).second ? 1 : 0;
 }
 
 std::string Day3::runPart1(const PuzzleInput& input)
 {
-	int result = 0;
+	std::unordered_map<int, std::vector<int>> xToY;
+	std::unordered_map<int, std::vector<int>> yToX;
+	std::unordered_set<std::pair<int, int>, pair_hash> coords;
 
-	for (const auto& line : input.lines())
+	auto instr = input.lines();
+
+	for (int i = 0; i < instr.size(); i++)
 	{
-		if (line.size() < 2)
-			continue;
-
-		int largest = 0;
-		int secondLargest = 0;
-
-		for (std::size_t i = 0; i < line.size(); ++i)
+		for (int j = 0; j < instr.at(i).size(); j++)
 		{
-			const int digit = line[i] - '0';
-
-			if (digit > largest && i != line.size() - 1)
+			if (instr[i][j] == '#')
 			{
-				largest = digit;
-				secondLargest = 0;
-			}
-			else if (digit > secondLargest)
-			{
-				secondLargest = digit;
+				yToX[i].push_back(j);
+				xToY[j].push_back(i);
+				coords.insert({ j,i });
 			}
 		}
-
-		result += largest * 10 + secondLargest;
 	}
 
-	return std::to_string(result);
+	
+	int res = 0;
+	for (auto& p : xToY)
+	{
+		for (int p2 = 0; p2 < p.second.size(); p2++)
+			for (int p3 = p2 + 1; p3 < p.second.size(); p3++)
+				res += circle(coords, p.first, p.second.at(p2), p.second.at(p3) - p.second.at(p2));
+	}
+
+
+	return std::to_string(res);
 }
 
 std::string Day3::runPart2(const PuzzleInput& input)
 {
-	unsigned long long result = 0;
+	std::unordered_map<int, std::vector<int>> xToY;
+	std::unordered_map<int, std::vector<int>> yToX;
+	std::unordered_set<std::pair<int, int>, pair_hash> coords;
+	std::vector<std::pair<int, int>> points;
 
-	for (const auto& line : input.lines())
+	auto instr = input.lines();
+
+	for (int i = 0; i < instr.size(); i++)
 	{
-		if (line.size() < kDigitsPart2)
-			continue;
-
-		std::size_t index = 0;
-		unsigned long long value = 0;
-
-		for (int remaining = kDigitsPart2 - 1; remaining >= 0; --remaining)
+		for (int j = 0; j < instr.at(i).size(); j++)
 		{
-			index = findLargestIndex(line, index, static_cast<std::size_t>(remaining));
-			value = value * 10 + static_cast<unsigned long long>(line[index] - '0');
-			++index;
+			if (instr[i][j] == '#')
+			{
+				yToX[i].push_back(j);
+				xToY[j].push_back(i);
+				coords.insert({ j,i });
+				points.push_back({ j,i });
+			}
 		}
-
-		result += value;
 	}
 
-	return std::to_string(result);
+
+	int res = 0;
+	for (int i = 0; i < points.size(); i++)
+	{
+		for (int j = i + 1; j < points.size(); j++)
+		{
+			int xDiff = points.at(j).first - points.at(i).first;
+			int yDiff = points.at(j).second - points.at(i).second;
+			res += rotCircle(coords, points.at(i).first, points.at(i).second, xDiff, yDiff);
+		}
+	}
+
+
+	return std::to_string(res);
 }

@@ -8,78 +8,104 @@
 #include <utility>
 #include <vector>
 
-namespace
+std::string getInput(const std::string& input, int step)
 {
-	bool canBePickedUp(const std::vector<std::vector<char>>& grid, int row, int column)
+	if (input.find_first_of('?') == std::string::npos)
+		return input;
+
+	std::string res = input;
+	const int size = static_cast<int>(res.size());
+
+	for (int r = 0; r < step && r < size; ++r)
 	{
-		int adjacentRolls = 0;
-
-		for (int deltaRow = -1; deltaRow <= 1; ++deltaRow)
+		char value = 0;
+		for (int i = r; i < size; i += step)
 		{
-			for (int deltaColumn = -1; deltaColumn <= 1; ++deltaColumn)
+			if (res[i] != '?')
 			{
-				if (deltaRow == 0 && deltaColumn == 0)
-					continue;
-
-				const std::pair<int, int> neighbor{ row + deltaRow, column + deltaColumn };
-
-				if (!Util::isInBounds(neighbor, grid))
-					continue;
-
-				if (grid.at(neighbor.first).at(neighbor.second) == '@' && ++adjacentRolls == 4)
-					return false;
+				value = res[i];
+				break;
 			}
 		}
 
-		return true;
+		if (value == 0)
+			value = 'r';
+
+		for (int i = r; i < size; i += step)
+		{
+			if (res[i] == '?')
+				res[i] = value;
+		}
 	}
+
+	return res;
+}
+
+
+int instructions(std::string ogInput, int shortestRes)
+{
+	int repeatsize = 1;
+	int pos = 0;
+
+	std::string instr(1, ogInput.front());
+
+	while (pos < ogInput.size())
+	{
+		std::string input = getInput(ogInput, repeatsize);
+		std::string instrS = input.substr(pos, repeatsize);
+		instr = input.substr(0, repeatsize);
+		std::string instrRepeat = instr.substr(0, std::min(instr.size(), input.size() - (pos)));
+
+		if (instrS == instrRepeat)
+		{
+			pos += repeatsize;
+		}
+		else
+		{
+			pos = 0;
+			repeatsize++;
+
+			if (repeatsize >= shortestRes)
+				return shortestRes + 1;
+		}
+	}
+
+	return repeatsize;
 }
 
 std::string Day4::runPart1(const PuzzleInput& input)
 {
-	const auto grid = ToCharGrid(input);
-
-	int result = 0;
-
-	for (std::size_t row = 0; row < grid.size(); ++row)
+	
+	int res = 0;
+	for (auto& s : input.lines())
 	{
-		for (std::size_t column = 0; column < grid[row].size(); ++column)
+		std::vector<std::string> inputs;
+
+		inputs.push_back(s);
+
+		int lowest = 9999;
+		for (auto& s : inputs)
 		{
-			if (grid[row][column] == '@' && canBePickedUp(grid, static_cast<int>(row), static_cast<int>(column)))
-				++result;
+			int tmp = instructions(s, lowest);
+			if (tmp < lowest)
+				lowest = tmp;
 		}
+		res += lowest;
 	}
 
-	return std::to_string(result);
+	return std::to_string(res);
 }
 
 std::string Day4::runPart2(const PuzzleInput& input)
 {
-	auto grid = ToCharGrid(input);
+	std::string instr = "";
 
-	int result = 0;
-	bool removedAny = true;
-
-	while (removedAny)
+	for (auto& s : input.lines())
 	{
-		removedAny = false;
-
-		for (std::size_t row = 0; row < grid.size(); ++row)
-		{
-			for (std::size_t column = 0; column < grid[row].size(); ++column)
-			{
-				if (grid[row][column] != '@')
-					continue;
-
-				if (!canBePickedUp(grid, static_cast<int>(row), static_cast<int>(column)))
-					continue;
-
-				grid[row][column] = '.';
-				++result;
-				removedAny = true;
-			}
-		}
+		instr += s;
 	}
 
-	return std::to_string(result);
+	int res = instructions(instr, 99999);
+	
+	return std::to_string(res);
 }
